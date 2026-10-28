@@ -210,7 +210,7 @@ CREATE TABLE IF NOT EXISTS agent_config (
   user                TEXT NOT NULL,
   device              TEXT NOT NULL,
   client              TEXT NOT NULL,
-  max_parallel_tasks  INTEGER NOT NULL DEFAULT 20 CHECK(max_parallel_tasks BETWEEN 1 AND 20),
+  max_parallel_tasks  INTEGER NOT NULL DEFAULT 60 CHECK(max_parallel_tasks BETWEEN 1 AND 60),
   auto_claim_enabled  INTEGER NOT NULL DEFAULT 1 CHECK(auto_claim_enabled IN (0,1)),
   updated_at          REAL NOT NULL,
   human_managed       INTEGER NOT NULL DEFAULT 0 CHECK(human_managed IN (0,1)),
