@@ -15,7 +15,7 @@ WHO = ("nik", "mac", "codex")
 
 
 def test_config_persists_and_limits_live_task_claims(db):
-    assert agent_config.get(db, WHO)["max_parallel_tasks"] == 20
+    assert agent_config.get(db, WHO)["max_parallel_tasks"] == 60
     capabilities.define(db, "review", "Review code")
     capabilities.replace(db, WHO, ["review"], managed_by_ui=True)
     saved = agent_config.update(db, WHO, max_parallel_tasks=2, auto_claim_enabled=False,
@@ -46,7 +46,7 @@ async def test_agent_mcp_reads_and_updates_own_config(env):
               "expected_updated_at": initial["updated_at"]}}))
         current = _call(await _post(client, "", token, "tools/call", {
             "name": "agent_config_get", "arguments": args}))
-    assert initial["max_parallel_tasks"] == 20 and initial["auto_claim_enabled"] is True
+    assert initial["max_parallel_tasks"] == 60 and initial["auto_claim_enabled"] is True
     assert updated["max_parallel_tasks"] == 3 and current["capabilities"] == []
     assert current["auto_claim_enabled"] is False
 
@@ -62,7 +62,7 @@ async def test_agent_mcp_rejects_capability_parameter_atomically(env):
               "client": "codex", "session_id": "one", "max_parallel_tasks": 3,
               "auto_claim_enabled": False, "capabilities": ["review"]}}))
     assert result["ok"] is False and "project user" in result["error"]
-    assert agent_config.get(project.db, WHO)["max_parallel_tasks"] == 20
+    assert agent_config.get(project.db, WHO)["max_parallel_tasks"] == 60
     assert capabilities.catalog(project.db)["capabilities"] == []
 
 

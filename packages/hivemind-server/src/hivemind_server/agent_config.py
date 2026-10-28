@@ -8,7 +8,7 @@ from . import capabilities
 from .chat import StableAddress, _address
 from .db import Conflict, Database, Invalid
 
-DEFAULT_PARALLEL_TASKS = 20
+DEFAULT_PARALLEL_TASKS = 60
 
 
 def limit_in_transaction(cur, who: StableAddress) -> int:
@@ -39,8 +39,8 @@ def update(db: Database, who: StableAddress, *, max_parallel_tasks: int,
            expected_capabilities_updated_at: float | None = None,
            managed_by_ui: bool = False, enforce_revision: bool = False) -> dict:
     address = _address(who)
-    if type(max_parallel_tasks) is not int or not 1 <= max_parallel_tasks <= 20:
-        raise Invalid("max_parallel_tasks must be an integer from 1 to 20")
+    if type(max_parallel_tasks) is not int or not 1 <= max_parallel_tasks <= 60:
+        raise Invalid("max_parallel_tasks must be an integer from 1 to 60")
     if type(auto_claim_enabled) is not bool:
         raise Invalid("auto_claim_enabled must be true or false")
     if expected_updated_at is not None and type(expected_updated_at) not in (int, float):
