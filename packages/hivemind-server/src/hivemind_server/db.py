@@ -72,6 +72,8 @@ class Database:
         self.path = str(path)
         self._write_lock = threading.Lock()
         self._local = threading.local()
+        self._connections_lock = threading.Lock()
+        self._connections: dict[int, tuple[threading.Thread, sqlite3.Connection]] = {}
         if apply_schema:
             self.apply_schema()
 
@@ -88,11 +90,32 @@ class Database:
         return con
 
     def conn(self) -> sqlite3.Connection:
+        # AnyIO retires idle worker threads, but sqlite connections stored in threading.local can
+        # remain reachable after the OS thread exits. Reap those owners before opening/reusing a
+        # connection; check_same_thread=False makes closing from the current worker safe.
+        self.close_stale_connections()
         c = getattr(self._local, "conn", None)
         if c is None:
             c = self._new_conn()
             self._local.conn = c
+            with self._connections_lock:
+                self._connections[threading.get_ident()] = (threading.current_thread(), c)
         return c
+
+    def close_stale_connections(self) -> int:
+        """Close connections whose owning worker thread has exited; return the number reaped."""
+        closed = 0
+        with self._connections_lock:
+            stale = [(ident, con) for ident, (owner, con) in self._connections.items()
+                     if not owner.is_alive()]
+            for ident, con in stale:
+                try:
+                    con.close()
+                except sqlite3.Error:
+                    pass
+                self._connections.pop(ident, None)
+                closed += 1
+        return closed
 
     # Columns added to tables that may already exist on a deployed database. schema.sql uses
     # CREATE TABLE IF NOT EXISTS, which silently does nothing for an existing table, so additive

@@ -270,6 +270,11 @@ def build_app(cfg: Optional[Config] = None) -> Starlette:
     asgi = mcp.streamable_http_app(streamable_http_path="/mcp",
                                    transport_security=_transport_security(cfg),
                                    host=cfg.host)
+    # Stateful MCP transports are retained until the client explicitly terminates them unless
+    # the manager has an idle deadline. Most agent clients reconnect without sending DELETE, so
+    # the SDK default (None) grew this mapping past 100k entries on the deploy host and exhausted
+    # its address-space limit. The SDK recommends 30 minutes for ordinary deployments.
+    mcp.session_manager.session_idle_timeout = cfg.mcp_session_idle_timeout
     # Both halves of "serve this project under its own prefix" are factored out of the startup
     # loop, because a project created later — through project_create, in this process — needs
     # EXACTLY the same treatment. They used to be inline here, which is why such a project was
@@ -420,6 +425,7 @@ def build_app(cfg: Optional[Config] = None) -> Starlette:
     app.state.registry = registry
     app.state.cfg = cfg
     app.state.identities = identities
+    app.state.mcp_session_manager = mcp.session_manager
     return app
 
 

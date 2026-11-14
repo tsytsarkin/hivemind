@@ -1,6 +1,7 @@
 """Runtime configuration, all env-overridable. Safe defaults bind localhost only."""
 from __future__ import annotations
 
+import math
 import os
 import tomllib
 from pathlib import Path
@@ -22,6 +23,11 @@ class Config:
         self.max_projects_per_user = int(_env("HIVEMIND_MAX_PROJECTS_PER_USER", "50"))
         self.max_blob_bytes = int(_env("HIVEMIND_MAX_BLOB", str(2 * 1024 * 1024 * 1024)))  # 2 GiB
         self.blob_grace_seconds = int(_env("HIVEMIND_BLOB_GRACE", "259200"))               # 72h: time to attach
+        self.mcp_session_idle_timeout = float(
+            _env("HIVEMIND_MCP_SESSION_IDLE_TIMEOUT", "1800"))
+        if not math.isfinite(self.mcp_session_idle_timeout) or \
+                self.mcp_session_idle_timeout <= 0:
+            raise ValueError("HIVEMIND_MCP_SESSION_IDLE_TIMEOUT must be a positive number")
         # The agent bus keeps no configurable state: presence is the WebSocket and the
         # offline queue is bounded in bus_ws.py. The v1 knobs (session TTL, message TTL, lease,
         # max long-poll) described a poll/claim design that no longer exists.
