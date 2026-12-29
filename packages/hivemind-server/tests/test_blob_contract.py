@@ -105,6 +105,45 @@ async def env_for_blobs(tmp_path, monkeypatch):
         yield c, cfg, digest
 
 
+# ── upload finalization must release its file descriptor ─────────────────────────────
+@pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="requires Linux FD inspection")
+@pytest.mark.parametrize("fsync_fails", [False, True])
+def test_finalize_written_does_not_leak_file_descriptors(store, monkeypatch, fsync_fails):
+    def blob_fds():
+        result = set()
+        for entry in Path("/proc/self/fd").iterdir():
+            try:
+                target = os.readlink(entry)
+            except FileNotFoundError:
+                continue
+            if target.startswith(str(store.root) + os.sep):
+                result.add(int(entry.name))
+        return result
+
+    real_fsync = os.fsync
+    fsync_calls = []
+
+    def fsync(fd):
+        fsync_calls.append(fd)
+        if fsync_fails:
+            raise OSError("injected fsync failure")
+        return real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    before = blob_fds()
+    try:
+        for i in range(3):
+            body = f"unique upload {i}".encode()
+            digest = _put(store, body)
+            assert store.path_for(digest).read_bytes() == body
+        assert fsync_calls
+        assert blob_fds() == before
+    finally:
+        # Keep a failing regression from leaking handles into the rest of the suite.
+        for fd in blob_fds() - before:
+            os.close(fd)
+
+
 # ── 15a. a truncated digest must not look like an orphan ──────────────────────────────
 def test_a_truncated_digest_of_an_attached_blob_reports_its_refs(store, db):
     """The field failure: 8 ATTACHED PoCs all reported orphaned on 17-char digests."""

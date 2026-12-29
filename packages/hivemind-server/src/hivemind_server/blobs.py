@@ -171,7 +171,11 @@ class BlobStore:
                 return {"digest": digest, "size": size, "deduplicated": True}
             final.parent.mkdir(parents=True, exist_ok=True)
             with _suppress():
-                os.fsync(os.open(tmp_path, os.O_RDONLY))
+                fd = os.open(tmp_path, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
             os.replace(tmp_path, final)
             _fsync_dir(final.parent)
             with _suppress():
